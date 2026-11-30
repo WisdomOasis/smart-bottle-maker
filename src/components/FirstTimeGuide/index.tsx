@@ -4,6 +4,11 @@ import clsx from "clsx";
 import Strings from "@/i18n";
 import type { I18nKey } from "@/i18n/strings";
 import { buildFirstTimeGuideSteps } from "@/constant/firstTimeGuide";
+import {
+  guideHoleRadiusForTarget,
+  measureGuideTargetRect,
+  type GuideTargetRect,
+} from "@/utils/guideTargetRect";
 import styles from "./index.module.less";
 
 type Props = {
@@ -14,6 +19,9 @@ type Props = {
 
 const t = (key: I18nKey) => Strings.getLang(key);
 
+const PAD = 6;
+const MEASURE_DELAYS_MS = [40, 160, 360, 700];
+
 const FirstTimeGuide: React.FC<Props> = ({
   includeSmartPrep,
   onFinish,
@@ -21,15 +29,53 @@ const FirstTimeGuide: React.FC<Props> = ({
 }) => {
   const steps = buildFirstTimeGuideSteps(includeSmartPrep);
   const [step, setStep] = useState(0);
+  const [hole, setHole] = useState<GuideTargetRect | null>(null);
   const index = Math.min(step, steps.length - 1);
   const current = steps[index];
   const isLast = index >= steps.length - 1;
+  const radius = guideHoleRadiusForTarget(current.targetId);
 
   useEffect(() => {
     onTargetChange(current.targetId);
   }, [current.targetId, onTargetChange]);
 
   useEffect(() => () => onTargetChange(null), [onTargetChange]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const timers: ReturnType<typeof setTimeout>[] = [];
+
+    const applyRect = (rect: GuideTargetRect | null) => {
+      if (cancelled || !rect) return;
+      setHole({
+        left: Math.max(0, rect.left - PAD),
+        top: Math.max(0, rect.top - PAD),
+        width: rect.width + PAD * 2,
+        height: rect.height + PAD * 2,
+      });
+    };
+
+    if (!current.targetId) {
+      setHole(null);
+      return undefined;
+    }
+
+    setHole(null);
+    MEASURE_DELAYS_MS.forEach((delay) => {
+      timers.push(
+        setTimeout(() => {
+          measureGuideTargetRect(current.targetId as string)
+            .then(applyRect)
+            .catch(() => undefined);
+        }, delay)
+      );
+    });
+
+    return () => {
+      cancelled = true;
+      timers.forEach((timer) => clearTimeout(timer));
+    };
+  }, [current.targetId]);
 
   const goNext = () => {
     if (isLast) {
@@ -40,8 +86,21 @@ const FirstTimeGuide: React.FC<Props> = ({
   };
 
   return (
-    <View>
-      <View className={styles.overlay} />
+    <View className={styles.root}>
+      {hole ? (
+        <View
+          className={styles.holeCutout}
+          style={{
+            left: `${hole.left}px`,
+            top: `${hole.top}px`,
+            width: `${hole.width}px`,
+            height: `${hole.height}px`,
+            borderRadius: `${radius}px`,
+          }}
+        />
+      ) : (
+        <View className={styles.overlay} />
+      )}
       <View
         className={clsx(
           styles.cardSlot,

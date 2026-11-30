@@ -67,11 +67,17 @@ const SESSION_REUSE_MS = 10 * 60 * 1000;
 
 /** Reuse a prepare result while its server session is still valid. */
 export const isSmartPrepPreparedFresh = (
-  prepared: { session: string; expiresAt: number } | null,
+  prepared: {
+    session: string;
+    expiresAt: number;
+    devices?: readonly unknown[];
+  } | null,
   fetchedAt: number,
   now = Date.now()
 ): boolean => {
   if (!prepared?.session || fetchedAt <= 0) return false;
+  // Empty lists are not reusable — always re-probe so linkage fixes show up.
+  if (!prepared.devices?.length) return false;
   if (prepared.expiresAt > 0) {
     const expiresMs =
       prepared.expiresAt < UNIX_MS_THRESHOLD

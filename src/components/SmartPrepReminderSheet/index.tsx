@@ -198,6 +198,17 @@ const SmartPrepReminderSheet: React.FC<Props> = ({
               Add a compatible CryAssist device to this home to use Smart Prep
               Reminder.
             </Text>
+            {SMART_PREP_DIAGNOSTICS ? (
+              <Text className={styles.debugText}>
+                {`prepare_cryassist_automations returned 0 devices\nhome=${homeId}\ndevice=${deviceId}`}
+              </Text>
+            ) : null}
+            <View
+              className={styles.primaryButton}
+              onClick={busy ? undefined : () => load().catch(() => undefined)}
+            >
+              <Text className={styles.primaryButtonText}>Try again</Text>
+            </View>
           </View>
         ) : null}
 

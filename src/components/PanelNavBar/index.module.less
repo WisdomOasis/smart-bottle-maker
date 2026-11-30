@@ -49,9 +49,9 @@
 
 .center {
   position: absolute;
-  left: 50%;
+  left: 0;
+  right: 0;
   top: 0;
-  transform: translateX(-50%);
   height: 44px;
   display: flex;
   align-items: center;
@@ -60,6 +60,7 @@
   z-index: 1;
 }
 
+/* Avoid transform centering — sub-pixel blur on mobile GPUs. */
 .logo {
   width: 104px;
   height: 33px;
@@ -85,7 +86,7 @@
 }
 
 .sideIcon {
-  width: 24px;
-  height: 24px;
+  width: 22px;
+  height: 22px;
   pointer-events: none;
 }

@@ -44,7 +44,11 @@ test("shows Smart Prep snackbar only when a CryAssist device exists and setup is
 });
 
 test("reuses a Smart Prep prepare result only while the session is fresh", () => {
-  const prepared = { session: "session-1", expiresAt: 0 };
+  const prepared = {
+    session: "session-1",
+    expiresAt: 0,
+    devices: [{ id: "cry-1" }],
+  };
   const fetchedAt = 1_000_000;
   assert.equal(
     isSmartPrepPreparedFresh(prepared, fetchedAt, fetchedAt + 60_000),
@@ -56,7 +60,11 @@ test("reuses a Smart Prep prepare result only while the session is fresh", () =>
   );
   assert.equal(
     isSmartPrepPreparedFresh(
-      { session: "session-1", expiresAt: 1_700_000_000 },
+      {
+        session: "session-1",
+        expiresAt: 1_700_000_000,
+        devices: [{ id: "cry-1" }],
+      },
       fetchedAt,
       1_700_000_000 * 1000 - 1
     ),
@@ -64,13 +72,25 @@ test("reuses a Smart Prep prepare result only while the session is fresh", () =>
   );
   assert.equal(
     isSmartPrepPreparedFresh(
-      { session: "session-1", expiresAt: 1_700_000_000 },
+      {
+        session: "session-1",
+        expiresAt: 1_700_000_000,
+        devices: [{ id: "cry-1" }],
+      },
       fetchedAt,
       1_700_000_000 * 1000 + 1
     ),
     false
   );
   assert.equal(isSmartPrepPreparedFresh(null, fetchedAt, fetchedAt), false);
+  assert.equal(
+    isSmartPrepPreparedFresh(
+      { session: "session-1", expiresAt: 0, devices: [] },
+      fetchedAt,
+      fetchedAt + 60_000
+    ),
+    false
+  );
 });
 
 test("stores Smart Prep completion per home and device", () => {

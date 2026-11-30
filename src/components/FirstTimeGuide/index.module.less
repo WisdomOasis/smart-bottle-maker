@@ -1,3 +1,10 @@
+.root {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  pointer-events: auto;
+}
+
 .overlay {
   position: fixed;
   left: 0;
@@ -6,6 +13,18 @@
   bottom: 0;
   z-index: 1200;
   background: rgba(45, 54, 95, 0.55);
+  pointer-events: auto;
+}
+
+/* Rounded cutout via box-shadow — matches prior guideTarget radii. */
+.holeCutout {
+  position: fixed;
+  z-index: 1200;
+  box-sizing: border-box;
+  background: transparent;
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 0 0 9999px rgba(45, 54, 95, 0.55);
+  pointer-events: none;
 }
 
 .cardSlot {

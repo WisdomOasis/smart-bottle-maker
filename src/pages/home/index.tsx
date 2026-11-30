@@ -494,10 +494,7 @@ const HomePage: React.FC = () => {
       const wasWater = waterSessionActive || finished === "water";
       const wasPowder = powderSessionActive || finished === "powder";
       const wasClean = cleanSessionActive || finished === "clean";
-      /* 出水／出粉結束後回到 Formula，避免還要再點一次取消 highlight */
-      if (wasWater || wasPowder) {
-        setSelectedAction("milk");
-      }
+      /* 出水／出粉結束後留在原模式；點另一個 only 才互切（見 handleSelectWater/Powder） */
       if (wasClean) {
         setCleanSessionActive(false);
         setWaterSessionActive(false);
@@ -1276,7 +1273,20 @@ const HomePage: React.FC = () => {
           </View>
         </View>
 
-        <ScrollView scrollY className={styles.pageScroll} showScrollbar={false}>
+        <ScrollView
+          scrollY
+          className={styles.pageScroll}
+          showScrollbar={false}
+          scrollIntoView={
+            guideTargetId === "guide-gauge" ||
+            guideTargetId === "guide-formula" ||
+            guideTargetId === "guide-actions" ||
+            guideTargetId === "guide-care"
+              ? guideTargetId
+              : undefined
+          }
+          scrollWithAnimation
+        >
           {(showDeviceStatusToast || showCleanStatusToast) && (
             <View className={styles.deviceStatusToastStack}>
               {showDeviceStatusToast ? (
@@ -1321,6 +1331,7 @@ const HomePage: React.FC = () => {
               <View className={styles.dashboardCard}>
                 <View className={styles.panelGaugeCluster}>
                   <View
+                    id="guide-gauge"
                     className={clsx(
                       styles.dashboardCardTop,
                       guideTargetId === "guide-gauge" && styles.guideTarget,
@@ -1819,7 +1830,9 @@ const HomePage: React.FC = () => {
               : null
           }
           onPreparedChange={(prepared) => {
-            setSmartPrepPrepared(prepared);
+            const hasDevice = prepared.devices.length > 0;
+            setSmartPrepPrepared(hasDevice ? prepared : null);
+            setSmartPrepPreparedAt(hasDevice ? Date.now() : 0);
             if (prepared.devices.some((device) => device.selected)) {
               markSmartPrepSetupComplete(feedingHomeId, feedingDeviceId);
               setSmartPrepSetupDone(true);

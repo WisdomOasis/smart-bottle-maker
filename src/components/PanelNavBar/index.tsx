@@ -4,7 +4,7 @@ import { View, Image, exitMiniProgram, router } from "@ray-js/ray";
 import { IC_BACK_URI } from "@/res/icBackUri";
 import { IC_PANEL_HELP_URI } from "@/res/icPanelHelpUri";
 import { IC_FEEDING_RECORD_URI } from "@/res/icFeedingRecordUri";
-import maxiCosiLogoBlue from "@/res/maxi_cosi_logo_blue.png";
+import { MAXI_COSI_LOGO_URI } from "@/res/maxiCosiLogoUri";
 import { openDeviceSettings } from "@/utils/openDeviceSettings";
 import styles from "./index.module.less";
 
@@ -52,7 +52,7 @@ const PanelNavBar: React.FC<Props> = ({
 
       <View className={styles.center}>
         <Image
-          src={maxiCosiLogoBlue}
+          src={MAXI_COSI_LOGO_URI}
           className={styles.logo}
           mode="aspectFit"
           style={{ pointerEvents: "none" }}
