@@ -28,3 +28,11 @@ test("first-time guide spotlights each control and adds CryAssist only when a de
     "guide-smart-prep"
   );
 });
+
+test("first-time guide offers a Set up baby action on the feeding record step only", () => {
+  const steps = buildFirstTimeGuideSteps(false);
+  const withAction = steps.filter((step) => step.action);
+  assert.equal(withAction.length, 1);
+  assert.equal(withAction[0]?.targetId, "guide-feeding");
+  assert.equal(withAction[0]?.action, "setup_baby");
+});

@@ -2,11 +2,15 @@ import type { I18nKey } from "@/i18n/strings";
 
 export type FirstTimeGuideCardPlace = "top" | "bottom" | "center";
 
+/** 步驟上的行動按鈕（例如直接打開寶寶選擇面板） */
+export type FirstTimeGuideAction = "setup_baby";
+
 export type FirstTimeGuideStep = {
   title: I18nKey;
   body: I18nKey;
   targetId: string | null;
   cardPlace: FirstTimeGuideCardPlace;
+  action?: FirstTimeGuideAction;
 };
 
 const CORE_STEPS: FirstTimeGuideStep[] = [
@@ -39,6 +43,7 @@ const CORE_STEPS: FirstTimeGuideStep[] = [
     body: "first_guide_record_body",
     targetId: "guide-feeding",
     cardPlace: "center",
+    action: "setup_baby",
   },
 ];
 

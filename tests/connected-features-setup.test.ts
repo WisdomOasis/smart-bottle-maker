@@ -2,7 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import {
+  clearSmartPrepSetupComplete,
   hasCompletedSmartPrepSetup,
+  hasLinkedSmartPrepDevice,
   isSmartPrepPreparedFresh,
   markSmartPrepSetupComplete,
   shouldShowSmartPrepSetupSnackbar,
@@ -122,7 +124,23 @@ test("stores Smart Prep completion per home and device", () => {
       hasCompletedSmartPrepSetup("238738635", "different-device"),
       false
     );
+    clearSmartPrepSetupComplete("238738635", "bottle-maker");
+    assert.equal(
+      hasCompletedSmartPrepSetup("238738635", "bottle-maker"),
+      false
+    );
   } finally {
     runtime.ty = originalTy;
   }
+});
+
+test("treats selected CryAssist devices as an active Smart Prep link", () => {
+  assert.equal(hasLinkedSmartPrepDevice([{ selected: true }]), true);
+  assert.equal(
+    hasLinkedSmartPrepDevice([{ selected: false }, { selected: true }]),
+    true
+  );
+  assert.equal(hasLinkedSmartPrepDevice([{ selected: false }]), false);
+  assert.equal(hasLinkedSmartPrepDevice([]), false);
+  assert.equal(hasLinkedSmartPrepDevice(null), false);
 });

@@ -51,6 +51,22 @@ export const markSmartPrepSetupComplete = (
   writeBool(smartPrepDoneKey(homeId, deviceId), true);
 };
 
+export const clearSmartPrepSetupComplete = (
+  homeId: string,
+  deviceId: string
+): void => {
+  if (!homeId || !deviceId) return;
+  writeBool(smartPrepDoneKey(homeId, deviceId), false);
+};
+
+/**
+ * True when prepare reports at least one CryAssist device with an enabled link.
+ * Used to re-show the yellow banner after the user deletes the scene.
+ */
+export const hasLinkedSmartPrepDevice = (
+  devices: readonly { selected?: boolean }[] | null | undefined
+): boolean => Boolean(devices?.some((device) => device.selected === true));
+
 /**
  * Bottom setup banner only when a CryAssist device exists and linking is unfinished.
  * Open handler still validates online status.

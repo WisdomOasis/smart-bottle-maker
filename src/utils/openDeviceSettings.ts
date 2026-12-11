@@ -1,7 +1,11 @@
-import { navigateTo, showToast } from "@ray-js/ray";
+import { openDeviceDetailPage, showToast } from "@ray-js/ray";
 import Strings from "@/i18n";
 
-/** 開啟 Tuya 原生設備設定頁（functionalPages.settings） */
+/**
+ * Open the native Tuya device settings / detail page.
+ * Prefer DeviceKit `openDeviceDetailPage` (same as safety1st / portable-fan);
+ * `navigateTo(functional://settings/...)` is unreliable on Android and hits fail.
+ */
 export const openDeviceSettings = (deviceId?: string): void => {
   const id = (deviceId ?? "").trim();
   if (!id) {
@@ -12,8 +16,8 @@ export const openDeviceSettings = (deviceId?: string): void => {
     return;
   }
 
-  navigateTo({
-    url: `functional://settings/detail?deviceId=${encodeURIComponent(id)}`,
+  openDeviceDetailPage({
+    deviceId: id,
     fail: () => {
       showToast({
         title: Strings.getLang("device_settings_open_failed"),

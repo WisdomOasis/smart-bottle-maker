@@ -53,6 +53,8 @@ import FeedingRecordConfirmationModal from "@/components/FeedingRecordConfirmati
 import CryAssistFeedRequestModal from "@/components/CryAssistFeedRequestModal";
 import HighTempCleanStopButton from "@/components/HighTempCleanStopButton";
 import HighTempCleanConfirmModal from "@/components/HighTempCleanConfirmModal";
+import BabyRequiredPromptModal from "@/components/BabyRequiredPromptModal";
+import { shouldPromptForBaby } from "@/utils/babyRequiredPrompt";
 import PanelNavBar from "@/components/PanelNavBar";
 import LayoutFooter from "@/components/LayoutFooter";
 import SmartPrepReminderSheet from "@/components/SmartPrepReminderSheet";
@@ -67,7 +69,9 @@ import {
 } from "@/constant/feedingRecordStorage";
 import { parseFeedingContextRaw } from "@/utils/feedingContextValue";
 import {
+  clearSmartPrepSetupComplete,
   hasCompletedSmartPrepSetup,
+  hasLinkedSmartPrepDevice,
   isSmartPrepPreparedFresh,
   markSmartPrepSetupComplete,
   shouldShowSmartPrepSetupSnackbar,
@@ -204,6 +208,10 @@ const HomePage: React.FC = () => {
   const [, setFeedingProfileBusy] = useState(false);
   const [, setSmartPrepBusy] = useState(false);
   const [feedingSheetOpen, setFeedingSheetOpen] = useState(false);
+  /** 沖奶前尚未綁定寶寶的引導彈窗 */
+  const [babyPromptOpen, setBabyPromptOpen] = useState(false);
+  /** 首次導覽從「設定寶寶」離開後，關閉面板要回到的步驟 */
+  const [firstGuideResumeStep, setFirstGuideResumeStep] = useState(0);
   const [cleanConfirmOpen, setCleanConfirmOpen] = useState(false);
   const [smartPrepSheetOpen, setSmartPrepSheetOpen] = useState(false);
   const [smartPrepPrepared, setSmartPrepPrepared] =
@@ -243,10 +251,18 @@ const HomePage: React.FC = () => {
     watertank: true,
   });
   const hungryReminderShown = useRef(false);
+  /** 本次面板已略過選寶寶：不再提示 */
+  const babyPromptSkippedRef = useRef(false);
+  /** 從沖奶引導打開寶寶面板：選好後自動開始沖奶 */
+  const pendingMilkAfterBabyRef = useRef(false);
+  /** 寶寶面板剛完成選擇（DP 回報可能晚於面板關閉） */
+  const babyJustSelectedRef = useRef(false);
   const homeInfoRequestId = useRef(0);
   const cryAssistProbeId = useRef(0);
   const probeCryAssistDevicesRef = useRef<() => void>(() => undefined);
   const beginSensorSettleRef = useRef<() => void>(() => undefined);
+  const cloudFeaturesAvailableRef = useRef(false);
+  const sceneFeedRequestRef = useRef<unknown>(undefined);
 
   const navTopInset = useCustomNavTopInset();
   const pageEdgeInset = Math.max(navTopInset - 12, 64);
@@ -319,6 +335,9 @@ const HomePage: React.FC = () => {
     };
   }, [refreshFeedingRecordStatus]);
 
+  cloudFeaturesAvailableRef.current = cloudFeaturesAvailable;
+  sceneFeedRequestRef.current = dpState[dpCodes.sceneFeedRequest];
+
   useAppEvent("onShow", () => {
     hidePanelFloatingButtons();
     refreshFeedingRecordStatus();
@@ -326,6 +345,18 @@ const HomePage: React.FC = () => {
     /* 回前景重拉 + 回穩，避免同步瞬間用殘值誤出紅 banner */
     refreshAssemblyStatus(true);
     beginSensorSettleRef.current();
+    /**
+     * 從系統通知點進面板時重開：
+     * - Smart Prep／CryAssist：scene_feed_request=hungry_pending → 沖奶引導
+     * - 餵養確認：feeding_record_confir=pending 由 DP 渲染條件處理
+     */
+    if (
+      cloudFeaturesAvailableRef.current &&
+      sceneFeedRequestRef.current === "hungry_pending"
+    ) {
+      hungryReminderShown.current = true;
+      setHungryReminderOpen(true);
+    }
   });
 
   const hasValidFeedingContext = Boolean(
@@ -363,6 +394,7 @@ const HomePage: React.FC = () => {
     !deviceStatusPanelOpen &&
     !bottleMadePhase &&
     !feedingSheetOpen &&
+    !babyPromptOpen &&
     !smartPrepSheetOpen &&
     !hungryReminderOpen &&
     !feedingConfirmationPending;
@@ -376,7 +408,7 @@ const HomePage: React.FC = () => {
   }, []);
 
   const probeCryAssistDevices = useCallback(() => {
-    if (smartPrepSetupDone || !isOnline) return;
+    if (!isOnline) return;
     if (!isPanelDeviceContextReady(feedingHomeId, feedingDeviceId)) return;
     const requestId = cryAssistProbeId.current + 1;
     cryAssistProbeId.current = requestId;
@@ -387,12 +419,21 @@ const HomePage: React.FC = () => {
       .then((prepared) => {
         if (cryAssistProbeId.current !== requestId) return;
         const hasDevice = prepared.devices.length > 0;
+        const linked = hasLinkedSmartPrepDevice(prepared.devices);
         setCryAssistDeviceAvailable(hasDevice);
         setSmartPrepPrepared(hasDevice ? prepared : null);
         setSmartPrepPreparedAt(hasDevice ? Date.now() : 0);
+        /* Cloud is source of truth: deleted scenes should bring the yellow bar back. */
+        if (linked) {
+          markSmartPrepSetupComplete(feedingHomeId, feedingDeviceId);
+          setSmartPrepSetupDone(true);
+        } else if (hasDevice) {
+          clearSmartPrepSetupComplete(feedingHomeId, feedingDeviceId);
+          setSmartPrepSetupDone(false);
+        }
       })
       .catch(() => undefined);
-  }, [feedingDeviceId, feedingHomeId, isOnline, smartPrepSetupDone]);
+  }, [feedingDeviceId, feedingHomeId, isOnline]);
   probeCryAssistDevicesRef.current = probeCryAssistDevices;
 
   useEffect(() => {
@@ -423,6 +464,7 @@ const HomePage: React.FC = () => {
   const handleFeedingProfileSelection = useCallback(
     (selection: FeedingProfileSelection) => {
       saveFeedingProfileSelection(feedingDeviceId, selection);
+      babyJustSelectedRef.current = true;
     },
     [feedingDeviceId]
   );
@@ -611,12 +653,20 @@ const HomePage: React.FC = () => {
     : unit === "oz"
     ? OZ_STEP
     : ML_STEP;
-  const gaugeEditable =
-    !isCleanSession && !isMakingUi && !panelDisabled && !childLock && isOnline;
+  /** 關機／離線仍可拖，實際下發時再 toast（見 handleGaugeChange）。 */
+  const gaugeEditable = !isCleanSession && !isMakingUi && !childLock;
 
   const handleGaugeChange = useCallback(
     (next: number) => {
       if (!gaugeEditable) return;
+      if (panelDisabled) {
+        showToast({ title: t("device_power_off"), icon: "none" });
+        return;
+      }
+      if (!isOnline) {
+        showToast({ title: t("status_offline"), icon: "none" });
+        return;
+      }
       if (powderPrimary) {
         setDp(dpCodes.formulaRatio, scoopPowderGramsToFormulaRatio(next));
         return;
@@ -631,10 +681,18 @@ const HomePage: React.FC = () => {
       setDp(dpCodes.volumeMl, nextMl);
       setDp(dpCodes.volumeOz, clampOz(mlToOz(nextMl)));
     },
-    [gaugeEditable, powderPrimary, setDp, unit]
+    [gaugeEditable, isOnline, panelDisabled, powderPrimary, setDp, t, unit]
   );
 
   const handleCustomModeSave = (draft: CustomModeDraft) => {
+    if (panelDisabled) {
+      showToast({ title: t("device_power_off"), icon: "none" });
+      return;
+    }
+    if (!isOnline) {
+      showToast({ title: t("status_offline"), icon: "none" });
+      return;
+    }
     const nextMl = clampMl(draft.ml);
     const nextOz = clampOz(mlToOz(nextMl));
     setDp(dpCodes.unitSet, draft.unit);
@@ -646,10 +704,6 @@ const HomePage: React.FC = () => {
 
   const openCustomMode = () => {
     if (isMakingUi) return;
-    if (panelDisabled) {
-      showToast({ title: t("device_power_off"), icon: "none" });
-      return;
-    }
     if (childLock) {
       showToast({ title: t("toast_child_lock_active"), icon: "none" });
       return;
@@ -817,8 +871,9 @@ const HomePage: React.FC = () => {
   const statusPanelItems =
     statusPanelMode === "clean" ? cleanAssemblyStatuses : assemblyStatuses;
   /**
-   * 不顯示紅 banner：關機／童鎖／行程中／完成動畫／感測器回穩／行程剛結束抑制窗。
+   * 不顯示紅 banner：關機／童鎖／行程中／完成動畫／感測器回穩／行程剛結束抑制窗／新手指引。
    * （發佈版若只同步不回穩，易「經常出現」誤報；出水完成尤甚）
+   * 新手指引期間隱藏，避免擠版導致 spotlight 框大小不穩。
    */
   const statusBannersAllowed =
     !panelDisabled &&
@@ -827,7 +882,8 @@ const HomePage: React.FC = () => {
     !isCleanSession &&
     !bottleMadePhase &&
     !sensorsSettling &&
-    !suppressAssemblyBanners;
+    !suppressAssemblyBanners &&
+    !showFirstGuide;
   const showDeviceStatusToast = statusBannersAllowed && actionBlocked;
   /** 可與沖奶狀態 banner 同時顯示（第二行） */
   const showCleanStatusToast = statusBannersAllowed && cleanStartBlocked;
@@ -855,8 +911,11 @@ const HomePage: React.FC = () => {
       : selectedAction === "powder"
       ? t("device_status_check_toast_powder")
       : t("device_status_check_toast");
-  /** 關機或童鎖：操作類控件一律禁用（童鎖列本身仍可解鎖） */
-  const opsLocked = panelDisabled || childLock;
+  /**
+   * 僅童鎖鎖 UI；關機／離線保持可點，下發指令時再 toast。
+   * （童鎖列本身仍可解鎖）
+   */
+  const opsLocked = childLock;
   /**
    * 沖奶／純水／純粉進行中：鎖住會改設定或另啟程的控件；
    * 保留 Stop、狀態顯示、童鎖解鎖、導航。
@@ -979,10 +1038,6 @@ const HomePage: React.FC = () => {
 
   const handleSelectWater = () => {
     if (isMakingUi) return;
-    if (panelDisabled) {
-      showToast({ title: t("device_power_off"), icon: "none" });
-      return;
-    }
     if (childLock) {
       showToast({ title: t("toast_child_lock_active"), icon: "none" });
       return;
@@ -990,15 +1045,19 @@ const HomePage: React.FC = () => {
     setAwaitingWorkMode(null);
     const next: ActionKind = selectedAction === "water" ? "milk" : "water";
     setSelectedAction(next);
+    if (panelDisabled) {
+      showToast({ title: t("device_power_off"), icon: "none" });
+      return;
+    }
+    if (!isOnline) {
+      showToast({ title: t("status_offline"), icon: "none" });
+      return;
+    }
     syncIdleWorkMode(next).catch(() => undefined);
   };
 
   const handleSelectPowder = () => {
     if (isMakingUi) return;
-    if (panelDisabled) {
-      showToast({ title: t("device_power_off"), icon: "none" });
-      return;
-    }
     if (childLock) {
       showToast({ title: t("toast_child_lock_active"), icon: "none" });
       return;
@@ -1006,11 +1065,27 @@ const HomePage: React.FC = () => {
     setAwaitingWorkMode(null);
     const next: ActionKind = selectedAction === "powder" ? "milk" : "powder";
     setSelectedAction(next);
+    if (panelDisabled) {
+      showToast({ title: t("device_power_off"), icon: "none" });
+      return;
+    }
+    if (!isOnline) {
+      showToast({ title: t("status_offline"), icon: "none" });
+      return;
+    }
     syncIdleWorkMode(next).catch(() => undefined);
   };
 
   const handleWaterTempChange = (next: TempSet) => {
     if (brewBusyLocked) return;
+    if (panelDisabled) {
+      showToast({ title: t("device_power_off"), icon: "none" });
+      return;
+    }
+    if (!isOnline) {
+      showToast({ title: t("status_offline"), icon: "none" });
+      return;
+    }
     setDp(dpCodes.tempSet, next);
   };
 
@@ -1060,8 +1135,49 @@ const HomePage: React.FC = () => {
       handleStartPowder();
       return;
     }
+    if (toastIfBlocked() || startDisabled) return;
+    if (
+      shouldPromptForBaby({
+        action: "milk",
+        homeId: feedingHomeId,
+        deviceId: feedingDeviceId,
+        hasValidFeedingContext,
+        skipped: babyPromptSkippedRef.current,
+      })
+    ) {
+      setBabyPromptOpen(true);
+      return;
+    }
     handleStartMilk();
   };
+
+  const handleBabyPromptSkip = () => {
+    babyPromptSkippedRef.current = true;
+    setBabyPromptOpen(false);
+    handleStartMilk();
+  };
+
+  const handleBabyPromptChoose = () => {
+    setBabyPromptOpen(false);
+    pendingMilkAfterBabyRef.current = true;
+    babyJustSelectedRef.current = false;
+    setFeedingSheetOpen(true);
+  };
+
+  const openFeedingSheetFromGuide = useCallback((resumeStep: number) => {
+    setFirstGuideResumeStep(resumeStep);
+    setFeedingSheetOpen(true);
+  }, []);
+
+  /* 從沖奶引導選好寶寶、面板關閉後，接著開始沖奶；未選擇就關閉則不沖 */
+  useEffect(() => {
+    if (feedingSheetOpen || !pendingMilkAfterBabyRef.current) return;
+    pendingMilkAfterBabyRef.current = false;
+    const selected = babyJustSelectedRef.current || hasValidFeedingContext;
+    babyJustSelectedRef.current = false;
+    if (selected) handleStartMilk();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [feedingSheetOpen]);
 
   const handleStopMaking = async () => {
     if (panelDisabled || stopBusy) return;
@@ -1106,7 +1222,14 @@ const HomePage: React.FC = () => {
   };
 
   const handleChildLockToggle = async () => {
-    if (panelDisabled || !isOnline) return;
+    if (panelDisabled) {
+      showToast({ title: t("device_power_off"), icon: "none" });
+      return;
+    }
+    if (!isOnline) {
+      showToast({ title: t("status_offline"), icon: "none" });
+      return;
+    }
     if (!(await setBoolDp(setDp, dpCodes.childLock, !childLock))) {
       showToast({ title: t("dp_command_failed"), icon: "none" });
     }
@@ -1278,14 +1401,16 @@ const HomePage: React.FC = () => {
           className={styles.pageScroll}
           showScrollbar={false}
           scrollIntoView={
-            guideTargetId === "guide-gauge" ||
-            guideTargetId === "guide-formula" ||
-            guideTargetId === "guide-actions" ||
-            guideTargetId === "guide-care"
+            showFirstGuide &&
+            (guideTargetId === "guide-gauge" ||
+              guideTargetId === "guide-formula" ||
+              guideTargetId === "guide-actions" ||
+              guideTargetId === "guide-care")
               ? guideTargetId
               : undefined
           }
-          scrollWithAnimation
+          /* Instant jump while guiding so spotlight measure is not mid-animation. */
+          scrollWithAnimation={!showFirstGuide}
         >
           {(showDeviceStatusToast || showCleanStatusToast) && (
             <View className={styles.deviceStatusToastStack}>
@@ -1322,12 +1447,7 @@ const HomePage: React.FC = () => {
               showFirstGuide && styles.pageBodyGuide
             )}
           >
-            <View
-              className={clsx(
-                styles.mainPanel,
-                (!isOnline || panelDisabled) && styles.mainPanelOffline
-              )}
-            >
+            <View className={styles.mainPanel}>
               <View className={styles.dashboardCard}>
                 <View className={styles.panelGaugeCluster}>
                   <View
@@ -1346,9 +1466,7 @@ const HomePage: React.FC = () => {
                         min={gaugeMin}
                         max={gaugeMax}
                         step={gaugeStep}
-                        dimmed={
-                          panelDisabled || !isOnline || childLock || isMakingUi
-                        }
+                        dimmed={childLock || isMakingUi}
                         onChange={gaugeEditable ? handleGaugeChange : undefined}
                       />
                     </View>
@@ -1583,11 +1701,11 @@ const HomePage: React.FC = () => {
                     <View
                       className={clsx(
                         styles.startCol,
-                        (startDisabled || isCleanSession) &&
+                        (brewBusyLocked || isCleanSession || startAwaiting) &&
                           styles.actionDisabled
                       )}
                       onClick={
-                        startDisabled || isCleanSession
+                        brewBusyLocked || isCleanSession || startAwaiting
                           ? undefined
                           : handleStart
                       }
@@ -1603,7 +1721,7 @@ const HomePage: React.FC = () => {
                       <Text
                         className={clsx(
                           styles.startLabel,
-                          (startDisabled || isCleanSession) &&
+                          (brewBusyLocked || isCleanSession || startAwaiting) &&
                             styles.actionLabelDisabled
                         )}
                       >
@@ -1668,18 +1786,33 @@ const HomePage: React.FC = () => {
                   styles.settingsRowCard,
                   isCleanSession && styles.settingsRowCardCleanActive,
                   !isCleanSession &&
-                    (brewBusyLocked ||
-                      cleanStartBlocked ||
-                      awaitingWorkMode === "clean") &&
+                    (brewBusyLocked || awaitingWorkMode === "clean") &&
                     styles.disabled
                 )}
                 onClick={
                   isCleanSession ||
                   awaitingWorkMode === "clean" ||
-                  brewBusyLocked ||
-                  cleanStartBlocked
+                  brewBusyLocked
                     ? undefined
                     : () => {
+                        if (cleanStartBlocked) {
+                          openStatusPanel("clean");
+                          return;
+                        }
+                        if (panelDisabled) {
+                          showToast({
+                            title: t("device_power_off"),
+                            icon: "none",
+                          });
+                          return;
+                        }
+                        if (!isOnline) {
+                          showToast({
+                            title: t("status_offline"),
+                            icon: "none",
+                          });
+                          return;
+                        }
                         setCleanConfirmOpen(true);
                       }
                 }
@@ -1725,15 +1858,10 @@ const HomePage: React.FC = () => {
                 </View>
               ) : (
                 <View
-                  className={clsx(
-                    styles.settingsRowCard,
-                    panelDisabled && styles.disabled
-                  )}
-                  onClick={
-                    panelDisabled || !isOnline
-                      ? undefined
-                      : () => handleChildLockToggle().catch(() => undefined)
-                  }
+                  className={styles.settingsRowCard}
+                  onClick={() => {
+                    handleChildLockToggle().catch(() => undefined);
+                  }}
                 >
                   <Text className={styles.settingsRowLabel}>
                     {t("row_child_lock")}
@@ -1795,6 +1923,13 @@ const HomePage: React.FC = () => {
 
       <LayoutFooter deviceId={devInfo?.devId} />
 
+      <BabyRequiredPromptModal
+        visible={babyPromptOpen}
+        onSkip={handleBabyPromptSkip}
+        onChoose={handleBabyPromptChoose}
+        onDismiss={() => setBabyPromptOpen(false)}
+      />
+
       <HighTempCleanConfirmModal
         visible={cleanConfirmOpen}
         onCancel={() => setCleanConfirmOpen(false)}
@@ -1852,7 +1987,9 @@ const HomePage: React.FC = () => {
           !feedingSheetOpen &&
           !smartPrepSheetOpen &&
           !hungryReminderOpen &&
-          !feedingConfirmationPending
+          !feedingConfirmationPending &&
+          /* Keep layout stable during early guide steps; only show for its spotlight. */
+          (!showFirstGuide || guideTargetId === "guide-smart-prep")
         }
         spotlight={guideTargetId === "guide-smart-prep"}
         onPress={openSmartPrepSheet}
@@ -1893,6 +2030,9 @@ const HomePage: React.FC = () => {
       {showFirstGuide ? (
         <FirstTimeGuide
           includeSmartPrep={showSmartPrepSnackbar}
+          initialStep={firstGuideResumeStep}
+          feedingProfileReady={hasValidFeedingContext}
+          onSetUpBaby={openFeedingSheetFromGuide}
           onFinish={finishFirstGuide}
           onTargetChange={handleGuideTargetChange}
         />

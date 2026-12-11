@@ -232,6 +232,47 @@ export const parseFeedingRecordConfirmation = (
   }
 };
 
+/** Display amount as in the confirmation mock (e.g. `100ml`, `3oz`). */
+export const formatFeedingAmountLabel = (
+  amount: number,
+  unit: "ml" | "oz"
+): string => `${amount}${unit === "ml" ? "ml" : "oz"}`;
+
+/**
+ * Lock-screen / dialog time label, e.g. `9:41 PM on 12/22`.
+ * Uses the Baby Diary timezone from feeding context when valid.
+ */
+export const formatFeedingPreparedAt = (
+  completedAtSec: number,
+  timezoneID: string
+): string => {
+  const date = new Date(completedAtSec * 1000);
+  if (!Number.isFinite(date.getTime())) return "";
+  try {
+    const parts = new Intl.DateTimeFormat("en-US", {
+      timeZone: timezoneID || "UTC",
+      hour: "numeric",
+      minute: "2-digit",
+      hour12: true,
+      month: "numeric",
+      day: "numeric",
+    }).formatToParts(date);
+    const get = (type: Intl.DateTimeFormatPartTypes) =>
+      parts.find((part) => part.type === type)?.value ?? "";
+    return `${get("hour")}:${get("minute")} ${get("dayPeriod")} on ${get(
+      "month"
+    )}/${get("day")}`;
+  } catch {
+    const hours = date.getUTCHours();
+    const minutes = String(date.getUTCMinutes()).padStart(2, "0");
+    const period = hours >= 12 ? "PM" : "AM";
+    const hour12 = hours % 12 || 12;
+    return `${hour12}:${minutes} ${period} on ${
+      date.getUTCMonth() + 1
+    }/${date.getUTCDate()}`;
+  }
+};
+
 export const buildFeedingRecordUpdate = ({
   context,
   record,

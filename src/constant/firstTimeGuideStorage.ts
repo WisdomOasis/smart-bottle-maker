@@ -3,7 +3,7 @@
  * （正式本機 flag，不是 mock mode）
  */
 export const FIRST_TIME_GUIDE_SEEN_KEY =
-  "smart-bottle-maker:first-time-guide-seen-v12";
+  "smart-bottle-maker:first-time-guide-seen-v14";
 
 type TyStorage = {
   getStorageSync?: (o: { key: string }) => unknown;

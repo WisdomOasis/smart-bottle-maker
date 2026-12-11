@@ -219,9 +219,12 @@ const bottleStrings = {
   temp_modal_title: "Temperature",
   feeding_confirmation_title: "Milk Feeding Record Confirmation!",
   feeding_confirmation_body:
-    "Please confirm how much of the prepared milk your baby finished.",
+    "Please confirm: Did your baby finish all the {0} milk prepared at {1}? If not finished, please inform us how much is left.",
   feeding_confirmation_remaining: "Remaining milk",
   feeding_confirmation_updated: "Feeding record updated",
+  feeding_confirmation_updated_title: "Updated Feeding Record!",
+  feeding_confirmation_updated_body:
+    "The feeding record is now updated to {0}. Thanks for your feedback.",
   feeding_confirmation_unavailable: "This feeding record is unavailable.",
   feeding_confirmation_update_failed:
     "Couldn’t update the feeding record. Try again.",
@@ -331,6 +334,12 @@ const bottleStrings = {
   first_guide_record_title: "Feeding record",
   first_guide_record_body:
     "Tap the bottle icon to link a baby profile. Later bottle-making records can be saved to Baby Diary.",
+  baby_required_title: "Choose a baby first",
+  baby_required_body:
+    "Choose which baby this bottle is for so the feeding record can be saved to Baby Diary. Tap Not now to make it without a record.",
+  baby_required_choose: "Choose baby",
+  baby_required_skip: "Not now",
+  first_guide_record_action: "Set up baby",
   first_guide_smart_prep_title: "Smart Prep",
   first_guide_smart_prep_body:
     "A CryAssist device was found. Tap Finish Smart Prep setup, choose a device, then save. The bar stays until setup is saved.",
@@ -660,6 +669,12 @@ const locales = {
     first_guide_record_title: "授乳記録",
     first_guide_record_body:
       "哺乳瓶アイコンをタップして赤ちゃんのプロフィールを連携します。その後の調乳記録をベビーダイアリーに保存できます。",
+    baby_required_title: "先に赤ちゃんを選択",
+    baby_required_body:
+      "どの赤ちゃん用のミルクかを選ぶと、授乳記録をベビーダイアリーに保存できます。「今はしない」をタップすると記録せずに調乳します。",
+    baby_required_choose: "赤ちゃんを選ぶ",
+    baby_required_skip: "今はしない",
+    first_guide_record_action: "赤ちゃんを設定",
     first_guide_smart_prep_title: "Smart Prep",
     first_guide_smart_prep_body:
       "CryAssist 対応機器が見つかりました。Smart Prep の設定を完了をタップし、機器を選んで保存してください。設定が保存されるまでバーは残ります。",
@@ -706,9 +721,12 @@ const locales = {
     default_formula_ratio: "{0}ml/{1}g",
     labeled_value: "{0}：{1}",
     feeding_confirmation_title: "确认奶瓶喂养记录",
-    feeding_confirmation_body: "请确认宝宝喝完了多少已冲调的奶。",
+    feeding_confirmation_body:
+      "请确认：宝宝是否喝完了 {1} 冲调的 {0} 奶？如未喝完，请告诉我们还剩多少。",
     feeding_confirmation_remaining: "剩余奶量",
     feeding_confirmation_updated: "喂养记录已更新",
+    feeding_confirmation_updated_title: "喂养记录已更新！",
+    feeding_confirmation_updated_body: "喂养记录已更新为 {0}。感谢您的反馈。",
     feeding_confirmation_unavailable: "无法读取这条喂养记录。",
     feeding_confirmation_update_failed: "无法更新喂养记录，请重试。",
     feeding_confirmation_clear_failed: "记录已更新，但无法清除提醒。",
@@ -974,6 +992,12 @@ const locales = {
     first_guide_record_title: "喂养记录",
     first_guide_record_body:
       "点奶瓶图标可绑定宝宝资料。之后的冲奶记录可写入宝宝日记。",
+    baby_required_title: "请先选择宝宝",
+    baby_required_body:
+      "选择这瓶奶是给哪个宝宝的，喂养记录才能写入宝宝日记。点暂不选择则直接冲奶，不记录。",
+    baby_required_choose: "选择宝宝",
+    baby_required_skip: "暂不选择",
+    first_guide_record_action: "设置宝宝",
     first_guide_smart_prep_title: "Smart Prep",
     first_guide_smart_prep_body:
       "已检测到哭声翻译设备。点请完成 Smart Prep 设置，选择设备后保存。这条提醒会一直留到设置完成。",
@@ -1186,6 +1210,18 @@ const locales = {
     feed_request_start: "開始沖奶",
     smart_prep_snackbar_setup: "請完成 Smart Prep 設定",
     smart_prep_saved: "Smart Prep Reminder 已儲存",
+    feeding_confirmation_title: "確認奶瓶餵養記錄",
+    feeding_confirmation_body:
+      "請確認：寶寶是否喝完了 {1} 沖調的 {0} 奶？如未喝完，請告訴我們還剩多少。",
+    feeding_confirmation_remaining: "剩餘奶量",
+    feeding_confirmation_updated: "餵養記錄已更新",
+    feeding_confirmation_updated_title: "餵養記錄已更新！",
+    feeding_confirmation_updated_body: "餵養記錄已更新為 {0}。感謝您的回饋。",
+    feeding_confirmation_unavailable: "無法讀取這條餵養記錄。",
+    feeding_confirmation_update_failed: "無法更新餵養記錄，請重試。",
+    feeding_confirmation_clear_failed: "記錄已更新，但無法清除提醒。",
+    feeding_confirmation_offline: "連線裝置後再確認這條記錄。",
+    feeding_confirmation_saving: "儲存中…",
     volume_modal_title: "水量設定",
     temp_modal_title: "溫度設定",
     block_water_tank_missing: "水箱未安裝。",
@@ -1278,6 +1314,12 @@ const locales = {
     first_guide_record_title: "餵養紀錄",
     first_guide_record_body:
       "點奶瓶圖示可綁定寶寶資料。之後的沖奶紀錄可寫入寶寶日記。",
+    baby_required_title: "請先選擇寶寶",
+    baby_required_body:
+      "選擇這瓶奶是給哪個寶寶的，餵養紀錄才能寫入寶寶日記。點暫不選擇則直接沖奶，不記錄。",
+    baby_required_choose: "選擇寶寶",
+    baby_required_skip: "暫不選擇",
+    first_guide_record_action: "設定寶寶",
     first_guide_smart_prep_title: "Smart Prep",
     first_guide_smart_prep_body:
       "已偵測到哭聲翻譯裝置。點請完成 Smart Prep 設定，選擇裝置後儲存。這條提醒會一直留到設定完成。",

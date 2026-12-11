@@ -5,6 +5,10 @@ import { View, Text, Image } from "@ray-js/ray";
 import Res from "@/res";
 import Strings from "@/i18n";
 import type { I18nKey } from "@/i18n/strings";
+import {
+  BRAND_BANNER_LABEL_MAX_UNITS,
+  ellipsizeDisplayText,
+} from "@/utils/ellipsizeDisplayText";
 import styles from "./index.module.less";
 
 export interface BrandBannerCustomRatio {
@@ -54,7 +58,9 @@ const BrandBanner: React.FC<Props> = ({
       }}
       onClick={onClick}
     >
-      <Text className={styles.hintText}>{label}</Text>
+      <View className={styles.hintTextBox}>
+        <Text className={styles.hintText}>{label}</Text>
+      </View>
       <View className={styles.hintNavBtn}>
         <Image src={Res.icBrandHintChevronUri} className={styles.hintNavIcon} />
       </View>
@@ -62,19 +68,25 @@ const BrandBanner: React.FC<Props> = ({
   );
 
   if (customRatio) {
-    const label = applyTemplate(t("brand_row_custom_ratio"), [
-      String(customRatio.waterMl),
-      String(customRatio.powderG),
-    ]);
+    const label = ellipsizeDisplayText(
+      applyTemplate(t("brand_row_custom_ratio"), [
+        String(customRatio.waterMl),
+        String(customRatio.powderG),
+      ]),
+      BRAND_BANNER_LABEL_MAX_UNITS
+    );
     return hintRow(label);
   }
 
   if (brandSummary) {
-    const label = applyTemplate(t("brand_row_brand_summary"), [
-      brandSummary.brand,
-      brandSummary.series,
-      brandSummary.stage,
-    ]);
+    const label = ellipsizeDisplayText(
+      applyTemplate(t("brand_row_brand_summary"), [
+        brandSummary.brand,
+        brandSummary.series,
+        brandSummary.stage,
+      ]),
+      BRAND_BANNER_LABEL_MAX_UNITS
+    );
     return hintRow(label);
   }
 

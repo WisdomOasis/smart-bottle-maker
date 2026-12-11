@@ -5,6 +5,15 @@
   pointer-events: auto;
 }
 
+/* Captures pan/scroll under the dim; box-shadow alone is not hittable. */
+.touchBlocker {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background: transparent;
+  pointer-events: auto;
+}
+
 .overlay {
   position: fixed;
   left: 0;
@@ -19,7 +28,7 @@
 /* Rounded cutout via box-shadow — matches prior guideTarget radii. */
 .holeCutout {
   position: fixed;
-  z-index: 1200;
+  z-index: 1201;
   box-sizing: border-box;
   background: transparent;
   border: 2px solid rgba(255, 255, 255, 0.85);

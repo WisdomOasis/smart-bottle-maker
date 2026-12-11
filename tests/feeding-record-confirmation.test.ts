@@ -4,6 +4,8 @@ import assert from "node:assert/strict";
 
 import {
   buildFeedingRecordUpdate,
+  formatFeedingAmountLabel,
+  formatFeedingPreparedAt,
   parseFeedingRecordConfirmation,
   settleConfirmationClear,
   sha256Hex,
@@ -173,5 +175,14 @@ test("does not wait forever when the device never confirms clearing DP 120", asy
       throw new Error("publish failed");
     }, 50),
     false
+  );
+});
+
+test("formats confirmation amount and prepared-at labels for the dialog copy", () => {
+  assert.equal(formatFeedingAmountLabel(100, "ml"), "100ml");
+  assert.equal(formatFeedingAmountLabel(3, "oz"), "3oz");
+  assert.match(
+    formatFeedingPreparedAt(1734906060, "America/New_York"),
+    /^\d{1,2}:\d{2} (AM|PM) on \d{1,2}\/\d{1,2}$/
   );
 });
